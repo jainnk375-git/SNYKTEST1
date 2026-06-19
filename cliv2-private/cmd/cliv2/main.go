@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 
+	"github.com/snyk/cli-extension-cos/pkg/cos"
 	"github.com/snyk/remy-cli-extension/pkg/remy"
 
 	"github.com/snyk/cli/cliv2/pkg/core"
@@ -10,6 +11,6 @@ import (
 
 func main() {
 	os.Exit(core.Run(
-		core.WithAdditionalExtensions(remy.Init),
+		core.WithAdditionalExtensions(remy.Init, cos.Init),
 	))
 }
