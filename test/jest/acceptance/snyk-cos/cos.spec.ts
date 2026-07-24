@@ -17,7 +17,7 @@ jest.setTimeout(1000 * 60);
 //   GET  /hidden/tenants/:tenantId/cos/scans/:id             (scan status)
 //   POST /hidden/tenants/:tenantId/cos/scans/:id/cancel      (scan cancel)
 //   GET  /hidden/tenants/:tenantId/cos/scans/:id/report      (scan report)
-//   POST /hidden/tenants/:tenantId/cos/targets               (target add)
+//   POST /hidden/tenants/:tenantId/cos/targets               (target create)
 //   GET  /hidden/tenants/:tenantId/cos/targets               (target list)
 //   GET  /hidden/tenants/:tenantId/cos/findings              (finding list)
 //
@@ -245,7 +245,7 @@ describe('snyk cos (mocked servers only)', () => {
       });
 
       const { code, stdout } = await runSnykCLI(
-        `cos scan start ${targetId} --experimental --tenant-id=${tenantId}`,
+        `cos scan start --target-id=${targetId} --experimental --tenant-id=${tenantId}`,
         { env },
       );
       expect(code).toEqual(0);
@@ -255,13 +255,13 @@ describe('snyk cos (mocked servers only)', () => {
       expect(cosRequests()).toEqual([{ method: 'POST', path: scansPath }]);
     });
 
-    test('fails without a TARGET_ID', async () => {
+    test('fails without --target-id', async () => {
       const { code, stdout } = await runSnykCLI(
         `cos scan start --experimental --tenant-id=${tenantId}`,
         { env },
       );
       expect(code).toEqual(2);
-      expect(stdout).toContain('target ID is required');
+      expect(stdout).toContain('--target-id');
       // Validation happens before any API call.
       expect(cosRequests()).toEqual([]);
     });
@@ -406,7 +406,7 @@ describe('snyk cos (mocked servers only)', () => {
     });
   });
 
-  describe('cos target add', () => {
+  describe('cos target create', () => {
     test('creates a target from a config file', async () => {
       server.setEndpointResponse(targetsPath, {
         data: targetResource(),
@@ -414,7 +414,7 @@ describe('snyk cos (mocked servers only)', () => {
       });
 
       const { code, stdout } = await runSnykCLI(
-        `cos target add --experimental --tenant-id=${tenantId} --config=${configFile}`,
+        `cos target create --experimental --tenant-id=${tenantId} --config=${configFile}`,
         { env },
       );
       expect(code).toEqual(0);
@@ -426,7 +426,7 @@ describe('snyk cos (mocked servers only)', () => {
 
     test('fails when the config is missing target.url', async () => {
       const { code } = await runSnykCLI(
-        `cos target add --experimental --tenant-id=${tenantId} --config=${invalidConfigFile}`,
+        `cos target create --experimental --tenant-id=${tenantId} --config=${invalidConfigFile}`,
         { env },
       );
       expect(code).toEqual(2);
