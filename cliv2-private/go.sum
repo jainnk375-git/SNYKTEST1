@@ -567,6 +567,8 @@ github.com/snyk/cli-extension-ai-bom v0.0.0-20260319140413-ac7392950603 h1:uZyw9
 github.com/snyk/cli-extension-ai-bom v0.0.0-20260319140413-ac7392950603/go.mod h1:RnMP+tFTeKygfXSx7z+heyMZoOps67u5HFytjptHjuk=
 github.com/snyk/cli-extension-cos v0.0.0-20260716102724-ac5654399230 h1:T/U4Q9BsUbKDKCYZewQuK6b9IICksrMtyN8BJe64Sjc=
 github.com/snyk/cli-extension-cos v0.0.0-20260716102724-ac5654399230/go.mod h1:Bg9rsD2jTJkpB9uIiWechTR3iPDt/1uNDveFqVvf/so=
+github.com/snyk/cli-extension-cos v0.0.0-20260722161740-7ed1bc03f380 h1:OV55tMwaGrEAdYuge/Wtbu3PVYs3GwcEiJ+GKh+02/w=
+github.com/snyk/cli-extension-cos v0.0.0-20260722161740-7ed1bc03f380/go.mod h1:JJ9UhWIYY7kQdnXT9hWg4c72dDQDdCXB2Cc7RRI0Uew=
 github.com/snyk/cli-extension-dep-graph/v2 v2.7.1 h1:vnDp55PWtYBKYww8nQoCWfJ58huIR9iocax9jxvXe+Q=
 github.com/snyk/cli-extension-dep-graph/v2 v2.7.1/go.mod h1:I0GXbV6Rk8T0AEC9EugE4AgYE5SbDn0m0bGgAjZqy5U=
 github.com/snyk/cli-extension-iac v0.0.0-20260515092252-505c498f1077 h1:lteivlSoQL0zYyFcGQjEPZcQgDkzM5PcgIHlIgzRuhg=

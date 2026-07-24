@@ -3,7 +3,7 @@ module github.com/snyk/cli/cliv2-private
 go 1.26.5
 
 require (
-	github.com/snyk/cli-extension-cos v0.0.0-20260716102724-ac5654399230
+	github.com/snyk/cli-extension-cos v0.0.0-20260722161740-7ed1bc03f380
 	github.com/snyk/cli/cliv2 v0.0.0
 	github.com/snyk/remy-cli-extension v1.23.1
 )
