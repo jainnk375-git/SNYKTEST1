@@ -317,6 +317,13 @@ commands:
             - C:\tools\make
             - C:\Program Files\Python312
 
+  # Same minimal build toolchain, plus DigiCert Keylocker cert sync so
+  # signtool can find the code signing cert when this job signs the TS binary.
+  install-deps-windows-native-build-min-signing:
+    steps:
+      - install-deps-windows-signing
+      - install-deps-windows-native-build-min
+
   install-deps-windows-native-build:
     steps:
       - run:
@@ -857,7 +864,7 @@ workflows:
             - prepare-build
 
       - build-artifact:
-          name: build macOS amd64
+          name: build macOS amd64 (signs TS binary)
           go_target_os: darwin
           go_os: darwin
           go_arch: amd64
@@ -872,7 +879,7 @@ workflows:
             - prepare-build
 
       - build-artifact:
-          name: build macOS arm64
+          name: build macOS arm64 (signs TS binary)
           go_target_os: darwin
           go_os: darwin
           go_arch: arm64
@@ -887,17 +894,18 @@ workflows:
             - prepare-build
 
       - build-artifact:
-          name: build windows amd64
+          name: build windows amd64 (signs TS binary)
           go_target_os: windows
           go_os: windows
           go_arch: amd64
           go_download_base_url: << pipeline.parameters.fips_go_download_base_url >>
           go_version: << pipeline.parameters.fips_go_version >>
           make_target: build build-fips verify-fips-artifacts BUILD_MODE=private
-          install_deps_extension: windows-native-build-min
+          install_deps_extension: windows-native-build-min-signing
           install_path: 'C:\'
           executor: win-server2022-amd64
           context:
+            - snyk-windows-signing
             - iac-cli
             - team-cli-go-private-modules
           requires:
@@ -1062,7 +1070,7 @@ workflows:
                 - main
                 - '/release.*/'
           requires:
-            - build macOS arm64
+            - build macOS arm64 (signs TS binary)
           executor: macos-arm64
           test_snyk_command: ./binary-releases/snyk-macos-arm64
           install_deps_extension: macos-full
@@ -1083,7 +1091,7 @@ workflows:
                 - main
                 - '/release.*/'
           requires:
-            - build windows amd64
+            - build windows amd64 (signs TS binary)
           executor: win-server2022-amd64
           test_snyk_command: binary-releases\\snyk-win.exe
           install_deps_extension: windows-native-build
@@ -1097,10 +1105,10 @@ workflows:
               circleci tests run --command "xargs npx jest --maxWorkers=1 --selectProjects coreCli --reporters=jest-junit --reporters=default --forceExit --" --split-by=timings --timings-type=file
 
       - sign:
-          name: sign windows amd64
+          name: sign windows amd64 (Go binary)
           context: snyk-windows-signing
           requires:
-            - build windows amd64
+            - build windows amd64 (signs TS binary)
           go_os: windows
           go_arch: amd64
           make_target: sign sign-fips
@@ -1114,10 +1122,10 @@ workflows:
                 - '/.*e2e.*/'
 
       - sign:
-          name: sign macos amd64
+          name: sign macos amd64 (Go binary)
           context: snyk-macos-signing
           requires:
-            - build macOS amd64
+            - build macOS amd64 (signs TS binary)
           go_os: darwin
           go_arch: amd64
           executor: macos-arm64
@@ -1130,10 +1138,10 @@ workflows:
                 - '/.*e2e.*/'
 
       - sign:
-          name: sign macos arm64
+          name: sign macos arm64 (Go binary)
           context: snyk-macos-signing
           requires:
-            - build macOS arm64
+            - build macOS arm64 (signs TS binary)
           go_os: darwin
           go_arch: arm64
           executor: macos-arm64
@@ -1155,9 +1163,9 @@ workflows:
             - snyk-cli-pgp-signing
             - devex_cli_docker_hub
           requires:
-            - sign macos amd64
-            - sign macos arm64
-            - sign windows amd64
+            - sign macos amd64 (Go binary)
+            - sign macos arm64 (Go binary)
+            - sign windows amd64 (Go binary)
             - build alpine amd64
             - build alpine arm64
             - build linux amd64
@@ -2101,10 +2109,60 @@ jobs:
           environment:
             SNYK_DISABLE_ANALYTICS: 1
           command: |
+            export SNYK_CACHE_PATH="$(pwd)/.snyk-cache"
+            if command -v cygpath >/dev/null 2>&1; then
+              export SNYK_CACHE_PATH="$(cygpath -w "$SNYK_CACHE_PATH")"
+            fi
+            echo "export SNYK_CACHE_PATH=\"$SNYK_CACHE_PATH\"" >> "$BASH_ENV"
             PIP_BREAK_SYSTEM_PACKAGES=1 pip install --user --upgrade requests || PIP_BREAK_SYSTEM_PACKAGES=1 pip3 install --user --upgrade requests
             python scripts/install-snyk.py --base_url=<< parameters.cli_download_base_url >>  $(cat binary-releases/version) || python3 scripts/install-snyk.py --base_url=<< parameters.cli_download_base_url >> $(cat binary-releases/version)
             SNYK_TOKEN=${TEST_SNYK_TOKEN} ./snyk whoami --experimental
+            # 'woof' is a legacy TS-only command with no Go workflow, so it forces
+            # the embedded TS binary to be extracted to SNYK_CACHE_PATH - needed
+            # so the signature checks below have something to verify.
             SNYK_TOKEN=${TEST_SNYK_TOKEN} ./snyk woof
+
+      - when:
+          condition:
+            matches:
+              pattern: '^macos.*'
+              value: << parameters.executor >>
+          steps:
+            - run:
+                name: Verify release binaries are signed (macOS)
+                shell: bash
+                command: |
+                  echo "Verifying Go host binary"
+                  ./cliv2/scripts/issigned_darwin.sh ./snyk
+                  ts_binary=$(find "$SNYK_CACHE_PATH" -type f ! -name '*.sha256' ! -name '*.lock')
+                  echo "Verifying embedded TS binary at $ts_binary"
+                  ./cliv2/scripts/issigned_darwin.sh "$ts_binary"
+
+      - when:
+          condition:
+            matches:
+              pattern: '^win.*'
+              value: << parameters.executor >>
+          steps:
+            - run:
+                name: Verify release binaries are signed (Windows)
+                shell: bash
+                command: |
+                  snyk_binary=snyk.exe
+                  echo "Verifying Go host binary ($snyk_binary)"
+                  powershell ./cliv2/scripts/issigned_windows.ps1 "$snyk_binary"
+                  cache_path="$SNYK_CACHE_PATH"
+                  gnu_find=find
+                  if command -v cygpath >/dev/null 2>&1; then
+                    cache_path="$(cygpath -u "$SNYK_CACHE_PATH")"
+                    # plain "find" can resolve to Windows' System32\find.exe (a text-search
+                    # tool, not GNU find) if it precedes Git's usr/bin on PATH; use git-bash's
+                    # own find explicitly to avoid that.
+                    gnu_find=/usr/bin/find
+                  fi
+                  ts_binary=$("$gnu_find" "$cache_path" -type f ! -iname '*.sha256' ! -iname '*.lock')
+                  echo "Verifying embedded TS binary at $ts_binary"
+                  powershell ./cliv2/scripts/issigned_windows.ps1 "$ts_binary"
 
   test-release-static:
     parameters:
