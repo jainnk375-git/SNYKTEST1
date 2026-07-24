@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 
+	"github.com/snyk/ambient-canary/pkg/daemon"
 	"github.com/snyk/cli-extension-cos/pkg/cos"
 	"github.com/snyk/remy-cli-extension/pkg/remy"
 
@@ -11,6 +12,8 @@ import (
 
 func main() {
 	os.Exit(core.Run(
-		core.WithAdditionalExtensions(remy.Init, cos.Init),
+		core.WithAdditionalExtensions(remy.Init),
+		core.WithAdditionalExtensions(cos.Init),
+		core.WithAdditionalExtensions(daemon.Init),
 	))
 }
